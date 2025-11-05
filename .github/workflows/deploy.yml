@@ -1,0 +1,63 @@
+# Nome do seu Workflow
+name: Deploy to GitHub Pages
+
+# Quando este workflow deve rodar?
+on:
+  # Roda toda vez que você der 'push' para a branch 'main'
+  push:
+    branches:
+      - main # Mude para 'master' se o nome da sua branch principal for esse
+
+  # Permite que você rode este workflow manualmente pela aba 'Actions' do GitHub
+  workflow_dispatch:
+
+# Permissões necessárias para o script de deploy
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Tarefas (jobs) que o workflow vai executar
+jobs:
+  # 1. Tarefa de 'build' (construir o site)
+  build:
+    runs-on: ubuntu-latest # Rodar em uma máquina virtual Linux (Ubuntu)
+    steps:
+      # 1.1. Baixa uma cópia do seu código para a máquina virtual
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 1.2. Configura o Node.js
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20" # Usar Node v20 (LTS)
+          cache: "npm" # Habilitar cache para 'npm install' ser mais rápido
+
+      # 1.3. Instala as dependências (com a flag que funcionou)
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      # 1.4. Roda o script de 'build' (que cria a pasta 'out')
+      - name: Build
+        run: npm run build
+
+      # 1.5. Prepara a pasta 'out' para o upload
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "./out" # O nome da pasta que o 'npm run build' criou
+
+  # 2. Tarefa de 'deploy' (publicar o site)
+  deploy:
+    # Só roda se a tarefa 'build' terminar com sucesso
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }} # Salva a URL do site
+    steps:
+      # 2.1. Pega os arquivos da pasta 'out' e publica no GitHub Pages
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
